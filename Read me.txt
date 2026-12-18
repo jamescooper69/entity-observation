@@ -1,0 +1,73 @@
+ENTITY OBSERVATION
+
+Open Play.html in Edge or Chrome. Keep the game folder together. No installation or internet connection is needed. The game includes intermittent light flicker, a camera flash, sudden loud sounds and a close-up if caught.
+
+After Start, move the mouse toward the edges to look around the desk. Return to the middle to face the screen. Left-click NEXT or PREV on the glass to read the twelve T.A.H. records. The last slot sends you upstairs automatically. Play again goes straight to the lift. Reload the page to read the records again.
+
+At the start of each run, the elevator travels up, the doors open and you walk out automatically. Movement, filming and the battery timer start after the doors close. You can pause and resume the entrance.
+
+Get two minutes of usable footage. Your 4:30 battery drains only while recording, including during scans and missed shots. Green framing corners mean the timer is advancing. When the counter reaches 02:00, return to the metal doors between the amber glass panels behind your starting position. Watch for the green button, face the doors and press X.
+
+WASD        Move
+Mouse       Look
+Left click  Raise or lower the camera and switch recording on or off
+R           Same as left click
+Right click Hold to zoom
+F           Flash with camera raised
+Shift       Hold to run
+C           Toggle crouch
+Q / E       Hold to lean left or right
+X           Leave through the elevator
+Esc or P    Pause
+
+If mouse lock is blocked, drag with the left button to look and use R to record.
+
+WHEN THE CREATURE DISAPPEARS
+
+After sinking into the floor, the creature is completely gone for a random three to six seconds. It rises in a new spot over a quarter of a second. Only the camcorder can see it at this point. Listen for footsteps and calls. The creature may keep walking while invisible. It may also sit facing into a room and start walking again later. Raise the camera and scan the nearby rooms. Amber brackets and the flash symbol mean it is visible on the screen. Press F while it is in frame to bring it back into view and start earning time again. The flash provokes a two-second scream, then a pursuit. Move immediately and use corners to break sight.
+
+HIDING
+
+Crouch before moving beneath a table or into the open side of a crate or pile of debris. Crawl back out before standing. If it saw you crawl inside, it may walk up calmly and grab you as soon as it reaches the opening. Tables have two open ends. Crates and debris have one.
+
+Press C in a dark corner where two walls meet. You are safe while you stay crouched there, even if the creature comes close and jerks its head. Standing up or leaving the corner ends that protection. A single flicker from a lamp won't break cover.
+
+The creature sometimes leans around a doorway before entering your room. In open shadows away from corners, it may crouch behind you after losing sight of you. Listen for a voice close by. You have a few seconds to run when you turn and see its face, stand up or start to get away.
+
+VIDEO COPY
+
+Check Save a video copy before starting if you want a local 480 x 480 WebM. Click Save video on the results screen before playing again or closing the tab. The video includes the night-vision feed and game audio. It excludes the physical housing and display marks. No microphone or webcam is used. Leave this option off to reduce graphics and encoding load.
+
+SOURCE
+
+game.js handles input, navigation, camera effects, recorded sound playback, video saving and game state. GOAL and CAPACITY are in seconds.
+patrol.js chooses hidden starting locations, routes, seating directions and invisible movement.
+motion.js handles foot plants, changes of direction, the seated startle and the close crouch.
+capture.js handles witnessed hiding, grabs and the final camera movement.
+records.js contains the twelve journal entries. Keep the names, tags, dates, subjects and text inside quotes.
+archive.js handles CRT text layout, the page counter and the clickable arrows.
+terminal.js builds the desk scene and handles mouse movement and clicks on the glass.
+opening.js controls the menu shot, the floor indicator and the opening elevator ride.
+finale.js controls the return trip, the slow approach, hand pose and speech animation.
+assets/finale-audio.js contains the ending recordings for offline use.
+guard.js masks parts of the creature that pass through nearby solids in both views and the shadow pass. It also stretches the skinned mesh during the quarter-second disappearance.
+facility.js defines the central ward, two wings with six rooms, 15 hiding spaces, lighting and activity locations.
+lighting.js manages the fixture lights, shadows and light levels used to check cover.
+encounters.js handles doorway peeks, dark corners, the approach and retreat, and which creature sounds can play in each state.
+stalker.js handles the creature's behavior, additional spine and head movements, searches and stalking.
+camcorder.js builds the handheld model and its independent sensor camera.
+Play.html and screen.css define the menus and HUD.
+
+assets/media.js includes the rig from Entity.glb and 45 audio clips. The numbered keys match the rows in Entity Data / 04 Sounds / Sound index.csv starting at 1. Clip 5 is the wall lick. The flash reaction uses a two-second excerpt starting at 55.68 seconds in Entity Video.mp4. The other player sounds, music and ambience also come from the supplied videos. Some sounds overlap in the original mixes. Web Audio plays and positions the recordings, adds reflections and limits peaks.
+
+Three.js r128, GLTFLoader and their license are in assets.
+
+ENDING AUDIO
+
+The spoken line uses locally rendered Kokoro speech (am_fenrir) processed with the original breath, groan, creaking moan, cough, rattle and wheeze clips. The jaw and chest movements follow the finished recording.
+
+Heartbreaking by Kevin MacLeod (incompetech.com), ISRC USUAN1100208
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100208
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The piano excerpt starts 1.27 seconds into the piece. It was trimmed, faded and re-encoded. Keep this credit with the game.

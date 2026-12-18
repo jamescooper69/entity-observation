@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Entity Observation</title>
+    <link rel="stylesheet" href="screen.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <div id="meter">
+        <div><i></i><span id="mode">STBY</span> &nbsp; <span id="time"></span></div>
+        <div id="line"><div></div></div>
+      </div>
+      <div id="battery">
+        <span></span><b><em></em></b>
+      </div>
+      <div id="dot"></div>
+      <div id="hint"></div>
+      <div id="prompt"></div>
+      <div id="controls"></div>
+    </div>
+    <div id="menu">
+      <div class="corners"></div>
+      <main>
+        <h1 id="title">Entity<br />Observation</h1>
+        <p id="objective">Film the creature for 2 minutes. Return to the elevator.</p>
+        <div class="actions">
+          <button id="play" disabled>Loading…</button><button id="save" hidden>Save video ↓</button>
+        </div>
+        <label id="copy"><input type="checkbox" id="capture" /> Save a video copy</label>
+      </main>
+      <footer id="credit" hidden>
+        <span
+          >Music &nbsp;
+          <a
+            href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100208"
+            target="_blank"
+            rel="noopener"
+            >Heartbreaking</a
+          >
+          by Kevin MacLeod &nbsp; / &nbsp;
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+          &nbsp; / &nbsp; edited excerpt</span
+        >
+      </footer>
+      <footer id="keys">
+        <span><b>WASD</b> Move</span><span><b>Shift</b> Run</span><span><b>C</b> Crouch</span
+        ><span><b>LMB</b> Record</span><span><b>RMB</b> Zoom</span><span><b>F</b> Flash</span
+        ><span><b>Q/E</b> Lean</span><span><b>X</b> Exit</span><span><b>Esc</b> Pause</span>
+      </footer>
+    </div>
+    <div id="fade"></div>
+    <script src="assets/three.min.js"></script>
+    <script src="assets/GLTFLoader.js"></script>
+    <script src="assets/media.js"></script>
+    <script src="assets/finale-audio.js"></script>
+    <script src="lighting.js"></script>
+    <script src="facility.js"></script>
+    <script src="camcorder.js"></script>
+    <script src="encounters.js"></script>
+    <script src="motion.js"></script>
+    <script src="capture.js"></script>
+    <script src="patrol.js"></script>
+    <script src="stalker.js"></script>
+    <script src="records.js"></script>
+    <script src="archive.js"></script>
+    <script src="terminal.js"></script>
+    <script src="opening.js"></script>
+    <script src="finale.js"></script>
+    <script src="guard.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
