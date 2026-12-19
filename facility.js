@@ -520,16 +520,15 @@ function facility(scene) {
   // Some rooms deliberately have no overhead light. The amber glass and
   // recessed fluorescents are the only permanently powered sources.
   ceiling(0.32, 5.08, 0xc5d78e, 1.27, 7.2, true);
-  // This ceiling panel also lights the title close-up, from its real position.
   lamps[lamps.length - 1].menuAxis = new V(0.59, -0.79, -0.66).normalize();
   ceiling(-5.16, 9.63, 0xbaca86, 1.39, 6.82);
   ceiling(8.67, 6.02, 0xc6d6aa, 1.56, 7.7, true);
   ceiling(-8.7, -3.72, 0xcad997, 1.39, 7.5, true);
   ceiling(0.05, -6.18, 0xdfe3ba, 1.44, 7.2);
   ceiling(8.55, -6.23, 0xb9cc8f, 1.35, 7.6);
-  ceiling(-16.5, -8.6, 0xaec59d, 1.58, 7.85);
+  ceiling(-16.5, -8.6, 0x90bdce, 1.58, 7.85);
   ceiling(-18.25, 8.64, 0xd7db95, 1.22, 7.1, true);
-  ceiling(18.23, 0.56, 0xc2daa2, 1.59, 7.55, true);
+  ceiling(18.23, 0.56, 0x9bd1bf, 1.59, 7.55, true);
   ceiling(21.08, -8.5, 0xd8ddad, 1.32, 7.55);
   ceiling(0, 15.3, 0xe5e6c5, 1.48, 6.3, false, 2.79);
   lamps[lamps.length - 1].cabinAxis = new V(0, -1, 0.27).normalize();
@@ -558,7 +557,7 @@ function facility(scene) {
   sconce(-2.76, 2.39, 4.07, 1, 0x9aa969, 0.49);
   sconce(11.96, 2.08, 5.3, -1, 0xaab880, 0.52);
   sconce(-11.96, 1.84, -5.48, 1, 0x8d9c71, 0.41);
-  sconce(23.96, 2.02, 1.27, -1, 0x8b9561, 0.46);
+  sconce(23.96, 2.02, 1.27, -1, 0xc3754b, 0.46);
   ceiling(0, 12.08, 0xc1c590, 0.68, 5.55);
   // Side-lit door frames leave the body in shadow until the head clears the jamb.
   for (const [x, z] of [
@@ -827,6 +826,174 @@ function facility(scene) {
         rand() < 0.6 ? 0x535546 : 0xbebba1,
       );
   }
+  // Gathered bin liners. Uneven rings crease toward the knot, with a
+  // flared, crumpled top. Share the existing static shadow and material batches.
+  function liner(x, z, h, c) {
+    const rings = [
+      [0.006, 0.22],
+      [0.066, 0.44],
+      [0.29, 0.51],
+      [0.52, 0.47],
+      [0.72, 0.324],
+      [0.83, 0.142],
+      [0.86, 0.051],
+      [0.96, 0.112],
+      [1, 0.131],
+    ];
+    const geo = new T.CylinderGeometry(1, 1, 1, 22, rings.length - 1, true);
+    const p = geo.attributes.position,
+      phase = rand() * tau;
+    for (let i = 0; i < p.count; i++) {
+      const row = rings.length - 1 - Math.floor(i / 23),
+        [y, r] = rings[row],
+        a = ((i % 23) * tau) / 22;
+      const crease =
+        Math.sin(7 * a + phase + y * 2) * 0.076 +
+        Math.cos(4 * a + phase - y) * 0.096 +
+        Math.cos(10 * a + phase) * 0.047;
+      const w = h * r * (1 + crease);
+      p.setXYZ(
+        i,
+        Math.sin(a) * w + h * y * y * 0.115,
+        h * (y + crease * (row > 6 ? 0.19 : 0.067)),
+        0.88 * w * Math.cos(a),
+      );
+    }
+    geo.computeVertexNormals();
+    add(geo.translate(x, 0, z), 'iron', c, 0.48);
+    add(
+      new T.CylinderGeometry(0.068 * h, 0.066 * h, 0.041 * h, 10).translate(x + 0.086 * h, 0.857 * h, z),
+      'iron',
+      ochre,
+    );
+  }
+  // Against service walls, clear of table openings, seats and the central path.
+  for (const [x, z, dx, dz] of [
+    [-2.31, 4.88, 0, 0.674],
+    [2.374, 3.705, 0, 0.622],
+    [4.03, 6.665, 0.64, 0],
+    [-4.89, 6.697, 0.66, 0],
+    [3.324, 10.15, 0, 0.622],
+    [-6.69, 13.49, 0.68, 0],
+    [9.38, 2.09, 0.68, 0],
+    [-10.03, -1.22, 0.64, 0],
+    [2.93, -4.11, 0.67, 0],
+    [7.81, -7.93, 0, 0.626],
+    [-5.09, -9.52, 0, 0.636],
+    [-2.27, -13.56, 0.67, 0],
+    [15.56, 3.834, 0.68, 0],
+    [-15.46, -5.235, 0.68, 0],
+    [18.58, 13.18, 0.68, 0],
+    [-18.61, 13.18, 0.66, 0],
+    [20.85, -13.49, 0.672, 0],
+    [-20.65, -13.47, 0.64, 0],
+    [21.81, 2.246, 0.686, 0],
+    [-21.82, 2.256, -0.68, 0],
+  ]) {
+    liner(x, z, 0.75 + rand() * 0.145, 0x363c39);
+    liner(x + dx, z + dz, 0.525 + rand() * 0.168, rand() < 0.32 ? 0xb6b6a5 : 0x464c4b);
+    solid(x + dx * 0.46, z + dz * 0.46, 0.615 + Math.abs(dx), 0.598 + Math.abs(dz), 0.65);
+  }
+  // Spilled folders, loose forms, inspection slips and discarded drink cans.
+  for (const [x, z] of [
+    [-1.06, 6.15],
+    [1.81, 8.71],
+    [-4.16, 8.01],
+    [8.16, 6.76],
+    [-7.23, 1.59],
+    [4.83, -3.98],
+    [-2.34, -8.36],
+    [8.33, -7.34],
+    [-9.02, 10.04],
+    [14.48, 1.05],
+    [-18, 10.96],
+    [20.72, 8.69],
+    [-16, -7.73],
+    [19.89, -8.61],
+    [-16.8, 1.29],
+    [1.07, -0.53],
+  ]) {
+    for (let i = 0; i < 7; i++) {
+      const a = rand() * tau,
+        px = x + (rand() - 0.5) * 1.54,
+        pz = z + (rand() - 0.5) * 1.43,
+        y = 0.011 + i * 0.0023;
+      const sheet = (w, h, d, oy, oz, c) =>
+        add(new T.BoxGeometry(w, h, d).translate(0, oy, oz).rotateY(a).translate(px, y, pz), 'iron', c);
+      if (i === 0) sheet(0.328, 0.026, 0.416, 0.01, 0, 0x985835);
+      else {
+        sheet(0.221, 0.002, 0.304, 0, 0, i === 1 ? 0xb9bc91 : 0xd4cfb8);
+        sheet(0.195, 0.001, 0.028, 0.0017, -0.119, i % 2 ? 0x557566 : 0x775046);
+        for (let j = 0; j < 4; j++)
+          sheet(0.15 + 0.041 * rand(), 0.001, 0.004, 0.0018, -0.067 + 0.019 * j, iron);
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = rand() * tau,
+        px = x + rand() * 0.82,
+        pz = z + rand() * 0.87;
+      add(
+        new T.CylinderGeometry(0.049, 0.047, 0.166, 10)
+          .rotateX(pi / 2)
+          .rotateY(a)
+          .translate(px, 0.055, pz),
+        'iron',
+        i ? edge : 0x8e4333,
+      );
+      add(
+        new T.CylinderGeometry(0.05, 0.05, 0.051, 10)
+          .rotateX(pi / 2)
+          .rotateY(a)
+          .translate(px, 0.055, pz),
+        'iron',
+        i ? 0x454838 : 0xcdb993,
+      );
+    }
+  }
+  // Dropped louvres and coiled leads left underneath stripped service bays.
+  for (const [x, z] of [
+    [-7.17, 7.36],
+    [8.18, 4.38],
+    [4.05, 1.41],
+    [-14.06, 3.44],
+    [15.24, -5.62],
+    [19.58, 12.27],
+    [-20, 2.6],
+  ]) {
+    for (const s of [-1, 1])
+      add(
+        new T.BoxGeometry(0.074, 0.058, 1.11)
+          .translate(s * 0.327, 0, 0)
+          .rotateY(0.34)
+          .translate(x, 0.042, z),
+        'iron',
+        iron,
+      );
+    for (let j = 0; j < 12; j++)
+      add(
+        new T.BoxGeometry(0.633, 0.025, 0.074)
+          .rotateX(-0.49)
+          .translate(0, 0, j * 0.087 - 0.48)
+          .rotateY(0.34)
+          .translate(x, 0.055, z),
+        'iron',
+        edge,
+      );
+    for (let i = 0; i < 2; i++)
+      pipe(
+        [
+          [x - 0.91, 0.02, z - 0.81],
+          [x - 0.52, 0.11, z + 0.16],
+          [x + 0.18, 0.13, z + 0.21],
+          [x + 0.58, 0.033, z + 0.55],
+          [x + 0.92, 0.031, z + 0.18],
+          [x + 0.42, 0.037, z - 0.65 - i * 0.18],
+        ],
+        0.018,
+        i ? dark : ochre,
+        true,
+      );
+  }
   for (const b of Object.values(batches)) {
     const geo = new T.BufferGeometry();
     for (const [name, data, n] of [
@@ -873,7 +1040,6 @@ function facility(scene) {
   function spot(x, z, angle, act) {
     spots.push({ x, z, angle, act });
   }
-  const pi = Math.PI;
   spot(4.97, 2.352, 0, 'lick');
   spot(-7.97, -13.352, pi, 'lick');
   spot(-4.94, -4.248, 0, 'lick');

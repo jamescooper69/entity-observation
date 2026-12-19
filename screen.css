@@ -7,7 +7,7 @@ body {
   overflow: hidden;
   margin: 0;
   font:
-    600 clamp(13px, 1.77vmin, 19px) Consolas,
+    500 clamp(13px, 1.77vmin, 19px) 'Trebuchet MS',
     monospace;
   user-select: none;
 }
@@ -49,163 +49,328 @@ body.cam #dot {
 }
 #menu {
   background:
-    linear-gradient(90deg, #050905ed, rgba(4, 7, 6, 0.74) 29%, transparent 63%),
-    linear-gradient(0deg, #030504ad, transparent 32%);
-  padding: 8vmin 7vw;
+    linear-gradient(90deg, #010206af, transparent 67%), radial-gradient(ellipse, transparent 42%, #02000385);
+  color: #dededa;
+  text-transform: uppercase;
+  font:
+    400 clamp(14px, 2.12vmin, 25px)/1.25 'Trebuchet MS',
+    Arial,
+    sans-serif;
+  text-shadow:
+    1px 0 #a534344f,
+    -1px 0 #47869e69;
 }
-.corners {
+#menu:after {
+  content: '';
   position: absolute;
-  inset: 3.8vmin;
-  --c: #e9f3d19e;
-  --s: 2.6vmin;
-  --a: linear-gradient(var(--c), var(--c));
-  background:
-    var(--a) left top,
-    var(--a) right top,
-    var(--a) bottom right,
-    var(--a) bottom left,
-    var(--a) left top,
-    var(--a) right top,
-    var(--a) bottom right,
-    var(--a) bottom left;
-  background-size:
-    var(--s) 2px,
-    var(--s) 2px,
-    var(--s) 2px,
-    var(--s) 2px,
-    2px var(--s),
-    2px var(--s),
-    2px var(--s),
-    2px var(--s);
-  background-repeat: no-repeat;
-}
-header,
-footer,
-.actions {
-  display: flex;
-  align-items: center;
-}
-header,
-footer {
-  position: absolute;
-  left: 7vw;
-  right: 7vw;
-}
-header {
-  justify-content: space-between;
-  letter-spacing: 0.11em;
-  color: #e3e9da;
-  text-shadow: 1px 2px 5px black;
-}
-i {
-  display: inline-block;
-  background: #f25d46;
-  border-radius: 100%;
-  width: 0.73em;
-  height: 0.73em;
-  box-shadow: 0 0 10px #ff420088;
-  margin-right: 0.65em;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #06041350 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 5vmin #000a;
+  border: 1vmin solid #010102;
+  border-radius: 2.6vmin;
 }
 main {
   position: absolute;
-  top: 49%;
+  left: 2.6vw;
+  top: 55%;
   transform: translateY(-50%);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 0.4em;
+}
+h1,
+h2 {
+  font: inherit;
+  margin: 0 0 1.4em;
+  letter-spacing: 0.19em;
 }
 h1 {
-  margin: 0;
-  font:
-    normal min(9.4vw, 13vmin)/0.93 Impact,
-    'Arial Narrow',
-    sans-serif;
-  letter-spacing: 0.008em;
+  font-size: 1.3em;
+  letter-spacing: 0.185em;
+}
+#menu p {
+  margin: 0.75em 0;
+  font-size: 0.84em;
+  line-height: 1.43;
+  color: #cccac6;
+}
+#menu p:empty {
+  display: none;
+}
+#menu button,
+#operator {
+  display: block;
+  font: inherit;
+  color: inherit;
   text-transform: uppercase;
-  color: #efefe3;
-  text-shadow: 0 0.03em 0.17em #0007;
-}
-p,
-label,
-footer,
-button {
-  font-family: 'Segoe UI', Arial, sans-serif;
-}
-p {
-  font-weight: 400;
-  font-size: clamp(14px, 2.16vmin, 23px);
-  line-height: 1.53;
-  max-width: min(40vw, 43ch);
-  margin: 3.6vmin 0;
-  color: #c3c9bd;
-}
-strong {
-  color: #f0f4eb;
-  font-weight: 600;
-}
-.actions {
-  gap: 1em;
-}
-button {
-  background: #e6e9d7;
-  color: #14160f;
-  padding: 1em 1.55em;
-  border: 0;
-  font-size: 1em;
-  font-weight: 700;
-  letter-spacing: 0.045em;
+  text-align: left;
+  width: clamp(158px, 16vw, 330px);
+  border: 1px solid #c3c1bd;
+  background: #06060962;
   cursor: pointer;
+  margin: 0.21em 0;
+  padding: 0.09em 0.32em;
+  letter-spacing: 0.042em;
 }
-#play:before {
-  content: '▶';
-  font-size: 0.8em;
-  margin-right: 1em;
+#menu button:is(:hover, :focus-visible):enabled {
+  background: #e6e3d9;
+  color: #0f1011;
+  outline: none;
 }
-button:hover {
-  background: #fff;
-}
-button:disabled {
+#menu button:disabled {
   opacity: 0.5;
+  cursor: default;
 }
-#save {
-  background: #21291f;
+#badge {
+  position: absolute;
+  top: 3.3vh;
+  right: 2.6vw;
+  font-size: 0.86em;
+  letter-spacing: 0.07em;
+}
+#menu a {
   color: white;
 }
-label {
+#options,
+#credit,
+#identity {
+  padding: 1.1em;
+  background: #050708ac;
+  max-width: 90vw;
+}
+#volume {
+  width: 15em;
+  accent-color: #ddd;
+  display: block;
+  margin: 1em 0 1.65em;
+}
+#level {
+  float: right;
+}
+#operator {
+  font-size: 1.26em;
+  min-width: 13em;
+  width: 100%;
+  cursor: text;
+  padding: 0.29em;
+  letter-spacing: 0.11em;
+  margin-top: 1em;
+  caret-color: white;
+}
+#limit {
+  display: block;
+  text-transform: none;
+  color: #bebeb7;
+  margin-bottom: 1.3em;
+}
+#present,
+#lids,
+#signal {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#present {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  color: white;
+  letter-spacing: 0.18em;
+  font:
+    400 clamp(16px, 2.8vmin, 34px) 'Trebuchet MS',
+    sans-serif;
+}
+#lids {
+  background: black;
+  display: none;
+}
+#signal {
+  background-size: 600% 700%;
+  filter: brightness(0.62) saturate(0.78);
+}
+#guide,
+#ping {
+  transition: opacity 0.26s ease;
+}
+#guide.done {
+  color: #dbf4cf;
+}
+#guide.mouseHint {
+  width: 17vw;
+  left: 2.8vw;
+  font-size: min(1.6vw, 2.6vh);
+}
+#buttons .mouseIcon {
+  width: 1.4em;
+  height: 2.2em;
+  border: 2px solid;
+  border-radius: 0.8em;
+  position: relative;
+  animation: glide 2.2s ease-in-out infinite;
+  margin-left: 2.25em;
+}
+.mouseIcon:before {
+  content: '';
+  position: absolute;
+  left: 45%;
+  top: 16%;
+  height: 25%;
+  border-left: 2px solid;
+}
+.mouseIcon:after {
+  content: '↔';
+  position: absolute;
+  top: 90%;
+  left: 12%;
+  font-size: 1em;
+}
+@keyframes glide {
+  0%,
+  100% {
+    transform: translateX(-1.6em);
+  }
+  50% {
+    transform: translateX(1.6em);
+  }
+}
+body.reading #aim {
+  display: none;
+}
+@media (max-aspect-ratio: 4/3) {
+  #guide.mouseHint {
+    top: 8%;
+    width: 80vw;
+    left: 10vw;
+    font-size: 2vh;
+  }
+  #guide.mouseHint #buttons {
+    display: inline-flex;
+    margin: 0;
+  }
+}
+
+i {
+  display: inline-block;
+  border-radius: 50%;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.6em;
+  background: #b8beac;
+}
+#lesson {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  color: #e0e4d4;
+}
+body:not(.game) #lesson {
+  display: none;
+}
+#guide {
+  position: absolute;
+  left: 4vw;
+  top: 46%;
+  transform: translateY(-50%);
+  width: min(23vw, 36vh);
+  font:
+    400 clamp(15px, 2.77vmin, 32px)/1.33 'Trebuchet MS',
+    Arial,
+    sans-serif;
+  letter-spacing: 0.002em;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 14px #000;
+}
+#guide.right {
+  left: auto;
+  right: 4vw;
+}
+#buttons {
   display: flex;
   align-items: center;
-  gap: 0.55em;
-  color: #c1c7b8;
-  margin-top: 2vmin;
-  cursor: pointer;
-  font-size: 1em;
-  font-weight: 400;
+  gap: 0.77em;
+  margin-top: 1.13em;
+  color: #e7eddf;
+  font-weight: 700;
 }
-label span {
-  color: #989e8d;
+kbd {
+  display: inline-block;
+  text-align: center;
+  min-width: 1.53em;
+  line-height: 1.45em;
+  font:
+    800 1.18em/1.45 'Trebuchet MS',
+    sans-serif;
+  background: #dee3d6d9;
+  color: #232820;
+  border-radius: 0.33em;
+  padding: 0 0.36em;
+  text-shadow: none;
+  box-shadow: 0 2px 0 #ffffff55;
 }
-input {
-  accent-color: #d4e5b6;
-  margin: 0;
+#aim {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #efeee5c9;
+  transform: translate(-50%, -50%);
 }
-footer {
-  bottom: 7.8vmin;
-  color: #b8bdb2;
-  font-weight: 400;
-  flex-wrap: wrap;
-  gap: 1em 1.85vw;
-  font-size: 1.02em;
+.cam #aim {
+  display: none;
 }
-#credit a {
-  color: inherit;
-  text-underline-offset: 0.23em;
+#ping {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #ffdc90;
+  filter: drop-shadow(0 1px 3px #100d04);
 }
-#credit a:hover {
-  color: #fff;
+#ping div {
+  width: 2.2vmin;
+  height: 2.2vmin;
+  border: 2px solid;
+  transform: rotate(45deg);
+  background: #c694382b;
 }
-footer b {
-  font-family: Consolas, monospace;
-  color: #eff1e6;
-  margin-right: 0.3em;
-  font-weight: bold;
+#ping div:after {
+  content: '';
+  position: absolute;
+  inset: 34%;
+  background: currentColor;
 }
+#ping span {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 0.65em);
+  white-space: nowrap;
+}
+#ping.away div {
+  transform: rotate(var(--bearing)) rotate(45deg);
+  border-left: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+#ping.away div:after,
+.quiet {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  #guide,
+  #guide.right {
+    left: 9vw;
+    top: 12%;
+    width: 82vw;
+    font-size: clamp(13px, 3vw, 21px);
+  }
+  #buttons {
+    margin-top: 0.4em;
+  }
+}
+
 #hud {
   text-shadow: 0 1px 4px black;
   letter-spacing: 0.03em;
@@ -315,3 +480,16 @@ em {
     top: 45%;
   }
 }
+
+#hint {
+  max-width: 66vw;
+  white-space: normal;
+  width: max-content;
+}
+@media (max-aspect-ratio: 4/3) {
+  #hint {
+    top: 14%;
+  }
+}
+
+body:not(.reading) #lids {display:none!important}

@@ -28,6 +28,11 @@ function initStalker() {
     lastSound: -1,
     pivot: null,
     yawRate: 0,
+    fromSeat: false,
+    drive: 0,
+    gait: 0,
+    travel: 0,
+    progress: null,
   });
   startBehindWall(mob);
 }
@@ -42,12 +47,31 @@ function follow(dt, chase = false, slow = false) {
     path = m.path;
   while (path.length && dist(m, path[0]) < 0.046) path.shift();
   if (!path.length) return true;
+  m.following = true;
   const a = angle(m, path[0]),
-    v = chase ? 3.73 : m.mode === 'creep' ? (dist(m, player) > 6 ? 1.33 : 0.62) : slow ? 0.88 : 0.98;
+    v = chase
+      ? m.fromSeat
+        ? 1.94 + 1.79 * ease(m.travel, 0.78, 2.95)
+        : 3.73
+      : m.mode === 'creep'
+        ? dist(m, player) > 6
+          ? 1.33
+          : 0.62
+        : slow
+          ? 0.88
+          : 0.98;
   if (!faceOnFeet(a, dt, chase, true)) return false;
   let speed = v * clamp(1 - Math.abs(diff(a, m.ang)) * 0.66, 0.05, 1),
     n = Math.min(dt * speed, dist(m, path[0]));
+  const x0 = m.x,
+    z0 = m.z;
   move(m, Math.sin(a) * n, Math.cos(a) * n, 0.365);
+  if (chase && m.mode === 'chase') {
+    n = Math.hypot(m.x - x0, m.z - z0);
+    m.travel += n;
+    const low = m.fromSeat ? 1 - ease(m.travel, 1.65, 3.18) : 0;
+    m.gait = (m.gait + n / (2.04 - 0.5 * low)) % 1;
+  }
   animate(chase ? 'Chase' : 'Walk', Math.max(0.28, speed / (chase ? 2.41 : 0.51)));
   if ((m.step -= n) <= 0) {
     play(
@@ -93,9 +117,11 @@ function flashEntity() {
   const m = mob;
   if (!recording || rig.raise < 0.86 || rig.flashTime > 0) return;
   rig.flashTime = 1.6;
-  play(20, 0.5);
+  play('shutter', 0.48);
   if (!m.invisible || !inShot()) return;
   m.invisible = false;
+  m.entry = m.entryLock = null;
+  m.huddle = 0;
   m.vanishIn = rand(26, 48);
   m.filmLimit = rand(7.5, 13.5);
   m.pivot = null;
@@ -210,7 +236,26 @@ function lookAround() {
   call([24, 7, 23], 0.73);
 }
 function ai(dt) {
-  if (mob.breakup) return advanceVanish(dt);
+  const m = mob;
+  if (m.breakup) return advanceVanish(dt);
+  m.following = false;
+  think(dt);
+  // Track displacement, not footsteps. Replanning or pushing back and
+  // forth against a corner should not reset the clock. A normal pivot
+  // takes at most 1.19 s. Waiting, sitting and looking never call follow.
+  if (!m.following || state !== 'play' || m.breakup) {
+    m.progress = null;
+    return;
+  }
+  if (!m.progress || dist(m, m.progress) > 0.24) {
+    m.progress = { x: m.x, z: m.z, time: 0 };
+  }
+  if ((m.progress.time += dt) >= 2.25) {
+    m.progress = null;
+    vanish(true);
+  }
+}
+function think(dt) {
   const p = player,
     m = mob,
     d = dist(m, p),
@@ -220,17 +265,22 @@ function ai(dt) {
   m.call -= dt;
   m.thinking -= dt;
   m.trapCooldown -= dt;
-  if (m.invisible) {
-    invisibleStep(dt);
-    return;
-  }
   const seated = m.mode === 'act' && m.act === 'sit';
   const distracted = m.mode === 'act' && ['lick', 'cry', 'sit', 'kneel'].includes(m.act);
   const stalking = m.mode === 'search' || m.mode === 'chase';
   const peek = m.mode === 'doorPeek' || (m.mode === 'act' && m.act === 'peek');
   const pursuing = stalking || m.entry?.previous === 'chase' || m.mode === 'rise' || m.mode === 'startle';
   const eye = peek ? bones.Head.getWorldPosition(headPoint) : m;
-  const height = peek ? eye.y : seated || m.mode === 'watch' ? 1.15 : distracted ? 1.36 : 2.07;
+  const height =
+    m.mode === 'chase' && m.drive > 0.6
+      ? Math.max(0.62, bones.Head.getWorldPosition(headPoint).y)
+      : peek
+        ? eye.y
+        : seated || m.mode === 'watch'
+          ? 1.15
+          : distracted
+            ? 1.36
+            : 2.07;
   const visible =
     !p.safe &&
     !p.hiding &&
@@ -316,7 +366,7 @@ function ai(dt) {
     m.darkTime += dt;
     if (m.darkTime > 1.12 && lurk()) return;
   } else m.darkTime = 0;
-  if (!stalking && footage < GOAL) {
+  if (!m.invisible && !stalking && footage < GOAL) {
     m.vanishIn -= dt;
     if (locked) m.filmed += dt;
     else m.filmed = Math.max(0, m.filmed - dt * 0.5);
@@ -333,7 +383,12 @@ function ai(dt) {
       m.last = { x: p.x, z: p.z };
       m.forced = false;
     } else m.lost += dt;
-    if (seen && Math.abs(diff(bearing, m.ang)) < 0.87 && d < 1.14 && clear(m, p, 0, 0.85, 0.85)) {
+    if (
+      seen &&
+      Math.abs(diff(bearing, m.ang)) < 0.87 &&
+      d < (m.drive > 0.75 ? 1.38 : 1.14) &&
+      clear(m, p, 0, 0.85, 0.85)
+    ) {
       finish('caught');
       return;
     }
@@ -458,43 +513,23 @@ function pose(dt) {
     turnPose();
     seatedPose();
     if (m.huddle > 0) huddlePose(ease(m.huddle));
-    else risingPose();
+    else if (!m.fromSeat || m.mode === 'startle') risingPose();
+    chargePose(dt);
   }
   if (m.mode === 'scream') adjustments.Jaw.rotateX(0.21 + 0.055 * Math.sin(m.time * 19));
   bones.Spine.rotateZ(-m.lean * 0.75);
   bones.Chest.rotateZ(-m.lean * 0.41);
   bones.Neck.rotateZ(m.lean * 0.42);
   const searching = state === 'play' && m.mode === 'search';
-  const menu = state === 'title' || state === 'end';
   const scan = searching ? searchYaw(m.time) : 0;
   if (searching) bones.Neck.rotateY(scan * 0.38);
   model.updateMatrixWorld(true);
-  if (menu || searching) {
+  if (searching) {
     const h = bones.Head;
     h.getWorldPosition(headPoint);
-    if (menu) {
-      // Quick, irregular jerks break a sustained stare down the lens.
-      const t = clock % 5.83;
-      const pulse = Math.exp(-((t - 1.31) ** 2) / 0.028) + 0.75 * Math.exp(-((t - 4.37) ** 2) / 0.066);
-      const lens = cam.position;
-      const tilt = Math.atan2(headPoint.y - lens.y, dist(headPoint, lens));
-      aimQ.setFromEuler(
-        new T.Euler(
-          tilt + pulse * 0.19 * Math.sin(39 * t),
-          angle(headPoint, lens) + pulse * 0.065 * Math.sin(30 * t),
-          0.22 + 0.045 * Math.sin(clock * 1.1) + pulse * 0.32 * Math.sin(t * 29),
-          'YXZ',
-        ),
-      );
-    } else {
-      aimQ.setFromEuler(
-        new T.Euler(0.085 + 0.09 * Math.sin(m.time * 1.83), m.ang + scan, -0.1 * scan, 'YXZ'),
-      );
-    }
+    aimQ.setFromEuler(new T.Euler(0.085 + 0.09 * Math.sin(m.time * 1.83), m.ang + scan, -0.1 * scan, 'YXZ'));
     h.parent.getWorldQuaternion(worldQ).invert().multiply(aimQ);
-    const weight = menu
-      ? 1
-      : T.MathUtils.smoothstep(m.time, 0, 0.4) * (1 - T.MathUtils.smoothstep(m.time, 6.68, 7.2));
+    const weight = ease(m.time, 0, 0.4) * (1 - ease(m.time, 6.68, 7.2));
     h.quaternion.slerp(worldQ, weight);
     h.updateMatrixWorld(true);
     return;
@@ -506,12 +541,7 @@ function pose(dt) {
     m.mode === 'startle' ||
     m.mode === 'rise' ||
     m.mode === 'scream';
-  if (
-    state === 'play' &&
-    !m.invisible &&
-    (attention || m.gaze > 0.015) &&
-    !(m.mode === 'act' && m.act === 'lick')
-  ) {
+  if (state === 'play' && (attention || m.gaze > 0.015) && !(m.mode === 'act' && m.act === 'lick')) {
     const h = bones.Head;
     h.getWorldPosition(headPoint);
     // Once sight breaks, fade toward the last seen point, never the live player.

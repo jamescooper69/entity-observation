@@ -158,7 +158,7 @@ function seatedPose() {
     foot.quaternion.copy(foot.parent.getWorldQuaternion(worldQ).invert().multiply(rotation));
     foot.updateMatrixWorld(true);
 
-    const rest = w * (m.mode === 'rise' ? 1 - ease(m.time, 0, 0.1) : 1);
+    const rest = w * (m.mode === 'rise' && !m.fromSeat ? 1 - ease(m.time, 0, 0.1) : 1);
     if (rest <= 0) continue;
     const hand = adjustments['Hand' + side];
     const target = knee
@@ -177,6 +177,8 @@ function seatedPose() {
 
 function startRise(target, surprise) {
   const m = mob;
+  m.fromSeat = m.mode === 'act' && m.act === 'sit';
+  m.gait = m.travel = 0;
   m.mode = surprise ? 'startle' : 'rise';
   m.last = { x: target.x, z: target.z };
   m.time = 0;
@@ -195,8 +197,9 @@ function seatedReaction(dt, visible) {
     m.mode = 'rise';
     m.time = 0;
   }
-  if (m.time >= 0.105 && active !== actions.Idle) animate('Idle', 0.7, 0, 0.323);
-  if (m.time >= 0.49) {
+  // Hold the grounded sitting clip until both hands have taken the load.
+  if (!m.fromSeat && m.time >= 0.105 && active !== actions.Idle) animate('Idle', 0.7, 0, 0.323);
+  if (m.time >= (m.fromSeat ? 0.4 : 0.49)) {
     if (player.safe) lookAround();
     else chaseAt(m.last, true);
   }
@@ -282,4 +285,88 @@ function huddlePose(w) {
     hand.quaternion.slerp(worldQ, w);
     hand.updateMatrixWorld(true);
   }
+}
+
+// When a seated sighting turns into a pursuit, load the arms first.
+// Advance the gait by actual distance so hands do not paddle during turns.
+function chargePose(dt) {
+  const m = mob;
+  const planting = m.mode === 'rise' && m.fromSeat;
+  const chasing = m.mode === 'chase';
+  if (!chasing && !planting && m.mode !== 'startle') m.fromSeat = false;
+  const low = planting ? ease(m.time, 0, 0.37) : chasing && m.fromSeat ? 1 - ease(m.travel, 1.65, 3.18) : 0;
+  const wanted = planting ? low : chasing && !m.pivot ? 1 : 0;
+  m.drive += clamp(wanted - m.drive, -dt * 6, dt * 7);
+  const w = ease(m.drive);
+  if (w < 0.001 || m.huddle || m.pivot || m.mode === 'grab') return;
+  const f = new T.Vector3(Math.sin(m.ang), 0, Math.cos(m.ang));
+  const across = new T.Vector3(f.z, 0, -f.x),
+    phase = m.gait * tau;
+  // A shallow loping arc. Keep the crown forward and the pelvis behind it.
+  const load = Math.cos(phase * 2 + 0.38);
+  const height = planting ? 0.472 : 1.038 - 0.527 * low - 0.042 * load;
+  model.position.y += (height - (bones.Hips.position.y + model.position.y)) * w;
+  const bank = 0.069 * Math.sin(phase) + 0.053 * low;
+  for (const [joint, x, y, z] of [
+    [bones.Hips, 0.22, 0.094 * Math.cos(phase), bank],
+    [adjustments.Lumbar, 0.51 + low * 0.19, 0, -bank * 0.25],
+    [bones.Spine, 0.413 + low * 0.08, -0.15 * Math.cos(phase), -bank * 0.5],
+    [bones.Chest, 0.27 + low * 0.105 + 0.048 * load, -0.099 * Math.cos(phase), -bank],
+    [bones.Neck, -0.58 - 0.196 * low, 0, 0],
+  ])
+    joint.quaternion.slerp(aimQ.setFromEuler(new T.Euler(x, y, z)), w);
+  model.updateMatrixWorld(true);
+  // Alternate a planted half-stride with a lifted recovery. On all fours
+  // each hand lands at the same time as the opposite foot.
+  for (const side of ['L', 'R']) {
+    const sign = side === 'L' ? 1 : -1,
+      outer = across.clone().multiplyScalar(sign);
+    const foot = legs['Foot' + side],
+      hand = adjustments['Hand' + side];
+    for (const palm of [false, true]) {
+      const u = (m.gait + (sign === 1 ? 0.5 : 0) + (palm ? 0.5 : 0)) % 1;
+      const swing = clamp((u - 0.47) / 0.53, 0, 1),
+        lift = Math.sin(swing * pi);
+      const reach = (u < 0.47 ? 0.5 - u / 0.47 : ease(swing) - 0.5) * 0.47 * (2.04 - 0.5 * low);
+      const center = palm ? 0.786 + 0.061 * low : -0.039 - 0.38 * low;
+      const goal = new T.Vector3(m.x, 0, m.z)
+        .addScaledVector(outer, palm ? 0.415 + low * 0.07 : 0.18 + low * 0.146)
+        .addScaledVector(f, center + reach);
+      goal.y = palm
+        ? 0.093 + 0.178 * lift + (1 - low) * (0.44 + 0.21 * sign * Math.sin(phase + 0.48))
+        : 0.115 + lift * (0.33 - 0.15 * low);
+      if (palm && planting) goal.addScaledVector(f, -0.26 * (1 - low));
+      if (!palm && planting) {
+        // Tuck the feet back along the floor as the body comes forward.
+        const slide = new T.Vector3(m.x,.112,m.z).addScaledVector(outer,.265).addScaledVector(f,.51);
+        goal.copy(slide.lerp(goal,w));
+      }
+      const pole = palm
+        ? outer.clone().addScaledVector(f, -0.78).setY(0.19)
+        : f
+            .clone()
+            .addScaledVector(outer, 0.22 + low * 0.39)
+            .setY(0.43);
+      const end = palm ? hand : foot;
+      if (palm) bend(adjustments['Arm' + side], adjustments['Forearm' + side], end, goal, pole, w);
+      else bend(legs['Thigh' + side], legs['Shin' + side], end, goal, pole, planting?1:w);
+      const rot = new T.Euler(
+        palm ? -0.29 - low * 1.03 : 0.13 + 0.5 * lift + 0.24 * low,
+        m.ang + sign * (palm ? 0.13 : 0.095),
+        palm ? -sign * 0.16 : 0,
+        'YXZ',
+      );
+      end.parent.getWorldQuaternion(worldQ).invert().multiply(aimQ.setFromEuler(rot));
+      end.quaternion.slerp(worldQ, w);
+      end.updateMatrixWorld(true);
+    }
+  }
+  // Stabilise the eyes even when the shoulders are rolling.
+  const h = bones.Head;
+  h.parent
+    .getWorldQuaternion(worldQ)
+    .invert()
+    .multiply(aimQ.setFromEuler(new T.Euler(0.11 - 0.21 * low, m.ang, -0.08 + bank, 'YXZ')));
+  h.quaternion.slerp(worldQ, w);
+  h.updateMatrixWorld(true);
 }

@@ -1,41 +1,19 @@
 // The entrance owns the camera until the doors are closed. The gameplay
 // collider across the elevator threshold stays in place throughout.
 let arrivalTime = 0;
-const menuCorner = { x: 2.99, z: 2.31, angle: -0.2, act: 'peek', lateral: -1 };
 function emptyMenu() {
   return state === 'end' && ending === 'escaped';
 }
-function menuShot(dt) {
-  const s = menuCorner;
-  Object.assign(mob, {
-    x: s.x,
-    z: s.z,
-    ang: s.angle,
-    mode: 'act',
-    act: 'peek',
-    spot: s,
-    lean: -0.94,
-    hunch: 0.43,
-    invisible: false,
-  });
-  animate('Idle Disturbing', 0.63);
-  cam.fov = 36;
-  cam.updateProjectionMatrix();
-  cam.position.set(2.47 + 0.014 * Math.sin(clock * 0.39), 1.72 + 0.012 * Math.cos(clock * 0.4), 5.04);
-  cam.lookAt(2.48, 1.84, 2.68);
-  cam.rotateY(Math.atan((0.267 * cam.aspect) / (16 / 9)));
-  if (!emptyMenu()) updateModel(dt);
-}
-
+const ascent = 10.8;
 function enterWard(dt) {
-  const ascent = 3.65;
   const before = arrivalTime - ascent,
     t = (arrivalTime += dt) - ascent;
   $('#fade').style.opacity = 1 - ease(arrivalTime, 0, 1.12);
   liftDisplay(t);
+  if (arrivalTime <= dt) play('rumble', 0.26, false, 0.77);
   const smooth = (a, b) => T.MathUtils.smoothstep(t, a, b);
   const crossed = (at) => before < at && t >= at;
-  if (crossed(-3.56)) play('door', 0.23, false, 0.52);
+  if (crossed(-ascent + 0.09)) play('door', 0.23, false, 0.52);
   if (crossed(-0.18)) play('clank', 0.32, false, 0.8);
   const door = smooth(0.48, 1.65) - smooth(3.94, 5.04);
   room.lift(door);
@@ -55,7 +33,7 @@ function enterWard(dt) {
   cam.position.y +=
     0.004 * Math.sin(40 * t) * (1 - smooth(-0.36, 0)) - 0.034 * smooth(-0.4, -0.1) * (1 - smooth(-0.1, 0.46));
   cam.rotation.set(
-    0.31 * smooth(-3.61, -2.26) * (1 - smooth(-0.58, 0.64)) +
+    0.31 * smooth(-ascent, -ascent + 1.6) * (1 - smooth(-0.58, 0.64)) +
       0.006 * nod +
       0.002 * Math.sin(clock * 1.86) -
       0.06 * (1 - smooth(0.42, 2.9)),
@@ -75,6 +53,7 @@ function enterWard(dt) {
     movePlayer(0);
     rig.update(0);
     hud(0);
+    message('Film the creature for 2 minutes. Then return to this lift.', 6);
   }
 }
 // Inside the lift, behind the sliding doors. Only redraw when a floor changes.
@@ -99,7 +78,7 @@ function liftDisplay(t, downTime = 0) {
       ? Math.max(1, 8 - Math.floor(downTime * 1.35))
       : t >= -0.24
         ? 8
-        : Math.max(4, Math.floor(8 + (t + 0.24) * 1.32));
+        : Math.max(1, Math.floor(8 + ((t + 0.24) * 7) / (ascent - 0.24)));
   const arrow = downTime > 0 ? -1 : t < -0.24 ? 1 : 0;
   const key = floor * 10 + arrow;
   if (lastFloor === key) return;

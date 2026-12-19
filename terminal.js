@@ -1,9 +1,10 @@
-// Separate scene, fixed seat. The cursor ray is tested against the curved tube.
+// The archive sits on the same desk that the player can crawl under later.
 function makeTerminal(T) {
-  const office = new T.Scene(),
-    eye = new T.PerspectiveCamera(43, 1, 0.01, 9);
-  office.background = new T.Color(0x020303);
-  office.fog = new T.FogExp2(0x020303, 0.37);
+  const office = new T.Group(),
+    eye = new T.PerspectiveCamera(43, 1, 0.01, 20);
+  office.position.set(-3.52, 1.089, 0.5);
+  office.rotation.y = pi / 2;
+  quarters.scene.add(office);
   const archive = makeArchive(T),
     ray = new T.Raycaster(),
     pointer = new T.Vector2();
@@ -157,15 +158,6 @@ function makeTerminal(T) {
   const glass = mesh(face, screenMat, 0, 0.295, 0.018);
 
   // Desk and the keyboard just below the player's line of sight.
-  const wood = painted(1024, 512, (g, w, h) => {
-    g.fillStyle = '#674c34';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5000; i++) {
-      g.fillStyle = i % 2 ? '#260d0619' : '#edc38815';
-      g.fillRect(Math.random() * w, Math.random() * h, Math.random() * 370, 1);
-    }
-  });
-  box(0, -0.029, -0.16, 2.56, 0.056, 1.56, new T.MeshPhongMaterial({ map: wood, specular: 0x24211e }));
   round(-0.03, 0.019, 0.413, 0.512, 0.037, 0.19, shell, 0.007);
   box(-0.03, 0.038, 0.318, 0.494, 0.003, 0.168, trim);
   for (let row = 0; row < 6; row++) {
@@ -282,22 +274,6 @@ function makeTerminal(T) {
   const glow = new T.PointLight(0x8dffbc, 0.73, 1.21, 2);
   glow.position.set(0, 0.295, 0.228);
   office.add(glow);
-  for (let i = 0; i < 6; i++) {
-    const x = (i - 2.5) * 0.54;
-    box(x, 0.104, -1.36, 0.53, 2, 0.6, 0x3e493c);
-    for (let j = 0; j < 5; j++) {
-      const y = 0.9 - j * 0.374;
-      box(x, y, -1.053, 0.5, 0.347, 0.04, 0x41483f);
-      box(x, y, -1.023, 0.164, 0.053, 0.019, 0x21241c);
-      box(x, y, -1.012, 0.151, 0.038, 0.002, 0xaaa182);
-      box(x, y - 0.076, -0.99, 0.17, 0.024, 0.063, steel);
-    }
-  }
-  box(0, -0.92, 0, 5, 0.05, 5, 0x22251f);
-  for (const s of [-1, 1]) {
-    box(s * 1.83, 0.49, -0.24, 0.1, 3, 4, 0x343b33);
-    for (let j = 0; j < 7; j++) box(s * 1.755, 0.48, -1.6 + j * 0.45, 0.06, 3, 0.024, 0x232a25);
-  }
   for (const obj of office.children)
     if (obj.isMesh && obj.material.isMeshPhongMaterial) {
       obj.receiveShadow = true;
@@ -306,12 +282,39 @@ function makeTerminal(T) {
       obj.matrixAutoUpdate = false;
     }
 
+  let moved = 0,
+    looked = false;
+  function begin() {
+    page = hover = age = lastClick = finalTime = pitch = yaw = moved = 0;
+    looked = false;
+    pointer.set(0, 0);
+    archive.paint(0, 0);
+    quarters.screen();
+    quarters.monitor.intensity = 0;
+    quarters.camera.visible = true;
+    quarters.plate.visible = false;
+    quarters.shutter.position.y = 0;
+    quarters.lift(0);
+    $('#lesson').hidden = false;
+    $('#ping').hidden = true;
+    const guide = $('#guide');
+    guide.hidden = false;
+    guide.className = 'mouseHint';
+    guide.style.opacity = 0;
+    label('#tip', 'Move your mouse to the edge to look around.');
+    $('#buttons').innerHTML = '<div class="mouseIcon"></div>';
+    $('#lids').style.display = 'block';
+  }
   let page = 0,
     hover = 0,
     age = 0,
     lastClick = -1,
     finalTime = 0;
   function aim(e) {
+    if (age > 0.35 && !looked && page === 0) {
+      moved += Math.hypot(e.movementX || 0, e.movementY || 0);
+      if (moved > 31 && (Math.abs(e.clientX / innerWidth - .5) > .364 || Math.abs(e.clientY / innerHeight - .5) > .418)) looked = age;
+    }
     const rect = view.getBoundingClientRect();
     pointer.set(
       (2 * (e.clientX - rect.left)) / rect.width - 1,
@@ -323,7 +326,7 @@ function makeTerminal(T) {
     return archive.hit(page, ray.intersectObject(glass)[0]?.uv);
   }
   function click(e) {
-    if (page >= logs.length || age < 0.5 || age - lastClick < 0.34) return;
+    if (!looked || page >= logs.length || age < 0.5 || age - lastClick < 0.34) return;
     aim(e);
     const change = button();
     if (!change) return;
@@ -350,7 +353,8 @@ function makeTerminal(T) {
       vert = ending ? 0 : steer(pointer.y, 0.755);
     yaw += (-side * 1.28 - yaw) * (1 - Math.exp(-dt * 6));
     pitch += (vert * 0.83 - pitch) * (1 - Math.exp(-dt * 6));
-    const depth = 1.013 - 0.29 * focus;
+    const stand = ease(finalTime, 1.06, 2.62);
+    const depth = 1.013 - 0.29 * focus + 0.436 * stand;
     eye.position.set(
       0.036 * (1 - focus) + 0.035 * Math.sin(-yaw),
       0.402 + 0.002 * Math.sin(age * 1.4),
@@ -358,10 +362,16 @@ function makeTerminal(T) {
     );
     eye.aspect = innerWidth / innerHeight;
     eye.fov = Math.max(38.4, (2 * Math.atan(0.283 / (eye.aspect * 0.645)) * 180) / pi) + (1 - focus) * 9;
+    eye.fov += (71 - eye.fov) * stand;
     eye.updateProjectionMatrix();
     eye.lookAt(0, 0.27 + 0.019 * focus, 0.012);
     eye.rotateY(yaw);
     eye.rotateX(pitch);
+    eye.position.y += 0.119 * stand + 0.032 * Math.sin(stand * pi);
+    eye.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(-0.106, 0, 0)), stand);
+    eye.position.applyQuaternion(office.quaternion).add(office.position);
+    eye.quaternion.premultiply(office.quaternion);
+    eye.rotateY(-1.89 * ease(finalTime, 1.68, 2.92));
     eye.updateMatrixWorld();
     const active = ending ? 0 : button();
     if (hover !== active) {
@@ -370,26 +380,43 @@ function makeTerminal(T) {
     }
     view.style.cursor = ending ? 'none' : hover ? 'pointer' : 'default';
     screenMat.uniforms.time.value = age;
-    const off = ease(finalTime, 2.35, 2.66);
+    const off = ease(finalTime, 0.86, 1.26);
     screenMat.uniforms.off.value = off;
     glow.intensity = 1.02 * (1 - off) * (1 + 0.013 * Math.sin(age * 52));
-    $('#fade').style.opacity = Math.max(1 - ease(age, 0, 0.47), ease(finalTime, 2.34, 2.95));
+    $('#fade').style.opacity = 1 - ease(age, 0, 0.36);
+    const open = ease(age, 0, 0.54);
+    const lids = $('#lids');
+    lids.style.clipPath =
+      'polygon(0 0,100% 0,100% ' +
+      (50 - 50 * open) +
+      '%,0 ' +
+      (50 - 50 * open) +
+      '%,0 ' +
+      (50 + 50 * open) +
+      '%,100% ' +
+      (50 + 50 * open) +
+      '%,100% 100%,0 100%)';
+    lids.style.display = open === 1 ? 'none' : 'block';
+    const guide = $('#guide');
+    if (looked) {
+      const t = age - looked;
+      if (t > 0.26 && t < 1.27) {
+        label('#tip', 'Well done.');
+        $('#buttons').replaceChildren();
+      }
+      if (t >= 1.27) label('#tip', 'Move back to the middle. Read each record and click NEXT.');
+      guide.style.opacity = page ? 0 : t < 0.26 ? 0 : t < 1 ? 1 : t < 1.27 ? 0 : 1;
+    } else guide.style.opacity = age > 0.4 ? 1 : 0;
+    if (finalTime >= 1.1 && finalTime - dt < 1.1) play('shoe1', 0.17, false, 0.79);
+    quarters.update(dt);
     render.setRenderTarget(null);
-    render.render(office, eye);
-    return finalTime >= 3.16;
-  }
-  function dispose() {
-    const disposed = new Set();
-    for (const o of office.children) {
-      for (const item of [o.geometry, o.material?.map, o.material])
-        if (item && !disposed.has(item)) {
-          item.dispose();
-          disposed.add(item);
-        }
+    render.render(quarters.scene, eye);
+    if (finalTime >= 2.92) {
+      view.style.cursor = '';
+      document.body.className = 'game';
+      return true;
     }
-    archive.map.dispose();
-    lamp.shadow.dispose?.();
-    view.style.cursor = '';
+    return false;
   }
-  return { aim, click, draw, dispose, finished: () => page === logs.length };
+  return { begin, aim, click, draw, finished: () => page === logs.length };
 }

@@ -71,7 +71,7 @@ function makeArchive(T) {
     const title = current?.subject || 'Awaiting first entry';
     g.font = 'bold 53px ' + font;
     label(title, 58, 228, Math.min(53, Math.floor((53 * 952) / g.measureText(title).width)), ink, true);
-    const author = current?.name || 'Current operator';
+    const author = current?.name || operatorName || 'Current operator';
     label(author, 61, 278, 34, ink, true);
     label(current ? '[DECEASED]' : '[ON DUTY]', 88 + g.measureText(author).width, 277, 31, amber, true);
     rect(61, 304, 958, 2, '#448964');
@@ -101,7 +101,7 @@ function makeArchive(T) {
         rect(540 + (j - total / 2) * step, 723, step * 0.74, 5, j <= page ? ink : '#28513d');
     } else {
       label('> _', 62, 370, 36);
-      label('LIFT REQUEST ACCEPTED', 62, 703, 32, dim);
+      label('STAND BY FOR FIELD TEST', 62, 703, 32, dim);
     }
     map.needsUpdate = true;
   }

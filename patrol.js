@@ -132,6 +132,9 @@ function walkInvisible() {
   const m = mob;
   const end = randomFloor(m, 5.5, 11.8);
   if (!end) return false;
+  // All patrols share arrive(), including the first leg after relocation.
+  end.act = 'idle';
+  end.angle = angle(m, end);
   const path = route(m, end);
   if (!path.length || !clear(m, path[0], 0.364)) return false;
   Object.assign(m, { path, mode: 'walk', spot: end, time: 0, step: 0.14, pivot: null });
@@ -158,11 +161,26 @@ function poseHeight() {
     bones.Chest.getWorldPosition(point).y + 0.23,
   );
 }
-function vanish() {
+// A recovery needs open floor and a clear way out, even if the
+// original destination was unreachable. Test again after the delay.
+function recoverySpot() {
+  const start = randomFloor(player, 7, 19);
+  if (!start) return;
+  const heading = rand(-pi, pi);
+  for (let i = 0; i < 8; i++) {
+    const a = heading + i * pi / 4;
+    const end = { x: start.x + 3 * Math.sin(a), z: start.z + 3 * Math.cos(a), act: 'idle', angle: a };
+    if (dist(end, player) > 4.4 && dist(end, mob) > 4 && clear(start, end, 0.55)) {
+      start.exit = end;
+      return start;
+    }
+  }
+}
+function vanish(recovery = false) {
   const m = mob;
   // Hold the exact pose at the point of disappearance. The source shot
   // spans frames 3461 through 3475 of Entity Video.mp4 (60 fps).
-  m.breakup = { phase: 'sink', wait: rand(3, 6), elapsed: 0, height: poseHeight() };
+  m.breakup = { recovery, phase: 'sink', wait: rand(3, 6), elapsed: 0, height: poseHeight() };
   m.mode = 'vanishing';
   m.sees = false;
   muteOldCalls(true);
@@ -188,7 +206,7 @@ function advanceVanish(dt) {
   if (transition.elapsed < transition.wait) return;
   // Sample relative to where the player is now. Never materialize inside
   // someone who crossed the ward during the delay.
-  const s = returnSpot();
+  const s = transition.recovery ? recoverySpot() : returnSpot();
   if (!s) return;
 
   Object.assign(m, {
@@ -215,7 +233,12 @@ function advanceVanish(dt) {
   // Settle the new pose before pulling its surface up through the floor.
   mixer.stopAllAction();
   active = null;
-  if (s.act === 'sit') {
+  if (s.exit) {
+    Object.assign(m, { tracked: null, approach: null, drive: 0, fromSeat: false, huddle: 0, yawRate: 0 });
+    m.ang = s.exit.angle;
+    m.step = 0.14;
+    walkTo(s.exit);
+  } else if (s.act === 'sit') {
     m.ang = s.angle;
     behavior(s);
     m.duration = rand(7, 15);
@@ -234,30 +257,4 @@ function advanceVanish(dt) {
     elapsed: Math.max(0, transition.elapsed - transition.wait),
     height: poseHeight(),
   };
-}
-function invisibleStep(dt) {
-  const m = mob;
-  if (m.mode === 'walk') {
-    if (follow(dt) || m.time > 24) {
-      behavior({ x: m.x, z: m.z, angle: m.ang, act: 'idle' });
-      m.duration = rand(2.7, 6.4);
-      m.call = 0.2;
-    }
-    return;
-  }
-  if (m.mode === 'depart') {
-    if (m.time > 0.65 && !walkInvisible()) m.time = 0.05;
-    return;
-  }
-  if (m.call <= 0) {
-    call([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 23, 24], 0.91);
-    m.call = rand(1.45, 2.74);
-  }
-  if (m.time > m.duration) {
-    if (m.act === 'sit') {
-      m.mode = 'depart';
-      m.time = 0;
-      animate('Idle', 0.72, 0, 0.62);
-    } else if (!walkInvisible()) m.duration = m.time + 1;
-  }
 }

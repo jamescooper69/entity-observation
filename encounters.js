@@ -31,8 +31,7 @@ function crossing(a, b, gate) {
   return Math.sign(travel);
 }
 function considerEntry(m, p) {
-  if (m.sees || m.invisible || !m.path.length || p.stay < 0.75 || areaOf(m) === p.area || m.entryLock)
-    return false;
+  if (m.sees || !m.path.length || p.stay < 0.75 || areaOf(m) === p.area || m.entryLock) return false;
   let a = m,
     length = 0;
   for (const b of m.path) {
@@ -172,15 +171,9 @@ function checkCover(dt) {
   m.lastSeen = -10;
   // Do not let pursuit continue through the hiding spot during the brief settle time.
   if (m.mode === 'chase' && dist(m, p) < 3) lookAround();
-  if (
-    !m.invisible &&
-    (m.mode === 'walk' || m.mode === 'retreat') &&
-    dist(p, m) < 1.6 &&
-    m.spot &&
-    dist(m.spot, p) < 2.3
-  )
+  if ((m.mode === 'walk' || m.mode === 'retreat') && dist(p, m) < 1.6 && m.spot && dist(m.spot, p) < 2.3)
     retreat();
-  if (p.shelter > 0.52 && !p.rolled && !m.invisible && m.mode !== 'scream' && m.mode !== 'retreat') {
+  if (p.shelter > 0.52 && !p.rolled && m.mode !== 'scream' && m.mode !== 'retreat') {
     p.rolled = true;
     if (Math.random() < 0.5) {
       m.entry = null;

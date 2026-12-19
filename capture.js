@@ -67,7 +67,7 @@ let attack,
 function startGrab() {
   const m = mob,
     covered = m.mode === 'inspect';
-  const duration = sounds[31]?.duration || 2.425;
+  const duration = sounds.impact?.duration || 5.74;
   attack = {
     from: cam.position.clone(),
     view: cam.quaternion.clone(),
@@ -85,7 +85,7 @@ function startGrab() {
   m.mode = 'grab';
   m.pivot = null;
   m.gaze = 1;
-  play(31, 0.83);
+  play('impact', 0.72);
   animate('Idle Disturbing', 0.36, 0.4, 0.19);
 }
 function grabLight(t) {
@@ -165,10 +165,18 @@ function grabShot(t, dt) {
       raise,
     );
   }
-  $('#fade').style.opacity = ease(t, 2.35, 2.59);
+  // The final grab cuts to the extracted tape damage at video frame 15636.
+  const index = Math.floor(((t - 2.65) * 60000) / 3003);
+  const noise = $('#signal');
+  noise.hidden = index < 0 || index >= 42;
+  if (!noise.hidden) {
+    noise.style.backgroundPosition = (index % 6) * 20 + '% ' + (Math.floor(index / 6) * 100) / 6 + '%';
+    noise.style.opacity = ease(t, 2.65, 2.72);
+  }
+  $('#fade').style.opacity = ease(t, 4.44, 4.74);
   if (
-    t > a.length + 0.84 &&
-    ![...voices].some((v) => v.id === 31 && !v.stopped && audio.state === 'running')
+    t > a.length + 0.18 &&
+    ![...voices].some((v) => v.id === 'impact' && !v.stopped && audio.state === 'running')
   ) {
     returnFade = 0.88;
     endScreen();

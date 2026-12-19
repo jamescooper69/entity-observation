@@ -252,12 +252,9 @@ function buildCamcorder(T) {
  }`,
   });
   mesh(new T.PlaneGeometry(0.293, 0.293), video, 0, 0.004, 0.02);
-  const copyScene = new T.Scene(),
-    copyCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
-  copyScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), video));
   function drawMarks() {
     const blink = clock % 1 < 0.61,
-      found = mob.invisible && inShot(),
+      found = state === 'training' ? lesson.detected : mob.invisible && inShot(),
       c = found ? '#ffcd81' : locked ? '#bcff8b' : '#eef6d3';
     const line = mmss(footage) + ' / 02:00',
       charge = mmss(Math.ceil(battery)),
@@ -302,7 +299,7 @@ function buildCamcorder(T) {
   };
   rig.update = (dt) => {
     const p = player;
-    rig.raise = clamp(rig.raise + dt * (state === 'play' && recording ? 2.65 : -3.85), 0, 1);
+    rig.raise = clamp(rig.raise + dt * (recording ? 2.65 : -3.85), 0, 1);
     rig.flashTime = Math.max(0, rig.flashTime - dt);
     rig.burst = clamp((rig.flashTime - 1.34) / 0.26, 0, 1) ** 2;
     const down = 1 - rig.raise * rig.raise * (3 - 2 * rig.raise);
@@ -335,28 +332,26 @@ function buildCamcorder(T) {
   };
   rig.prepare = () => render.compile(handScene, eye);
   rig.draw = (now) => {
-    if (!rig.raise || state !== 'play') return;
-    model.visible = mob.breakup?.phase !== 'absent';
-    lights.illuminate(sensor, 0.94 + rig.burst * 2);
+    if (!rig.raise || !['play', 'training'].includes(state)) return;
+    const training = state === 'training';
+    if (!training) {
+      model.visible = mob.breakup?.phase !== 'absent';
+      lights.illuminate(sensor, 0.94 + rig.burst * 2);
+    }
+    if (training) quarters.plate.visible = lesson.showRings;
     render.setRenderTarget(feed);
-    render.render(scene, sensor);
+    render.render(training ? quarters.scene : scene, sensor);
+    if (training) quarters.plate.visible = lesson.revealed;
     render.setRenderTarget(null);
-    model.visible = !mob.invisible;
-    lights.illuminate(sensor, 0);
+    if (!training) {
+      model.visible = !mob.invisible;
+      lights.illuminate(sensor, 0);
+    }
     drawMarks();
     render.autoClear = false;
     render.clearDepth();
     render.render(handScene, eye);
     render.autoClear = true;
-  };
-  rig.save = (now) => {
-    if (rec?.state !== 'recording' || now < copyTime || rig.raise < 0.87) return;
-    // Draw a clean square feed before the main view overwrites the back buffer.
-    u.showHUD.value = 0;
-    render.render(copyScene, copyCam);
-    u.showHUD.value = 1;
-    copyCtx.drawImage(view, 0, 0, 480, 480);
-    copyTime = now + 48;
   };
   return rig;
 }

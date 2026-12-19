@@ -72,9 +72,6 @@ post.add(
  rgb+=vec3(.071,.068,.078);
  rgb*=1.-.57*smoothstep(.09,.57,radius);
  rgb+=(n-.5)*(.019+.064*danger)+flash*.55;
- float visor=abs(p.y)+p.x*p.x*.064;
- rgb*=1.-.66*smoothstep(.497,.505,visor);
- rgb+=vec3(.14,.165,.13)*smoothstep(.491,.502,visor)*(1.-smoothstep(.502,.508,visor));
  gl_FragColor=vec4(rgb,1.);
  }`,
     }),
@@ -97,7 +94,7 @@ addEventListener('resize', resize);
 function clear(a, b, r = 0, y1 = 0, y2 = 0) {
   let dx = b.x - a.x,
     dz = b.z - a.z;
-  for (let o of room.solids) {
+  for (let o of (state === 'training' ? quarters : room).solids) {
     let lo = 0,
       hi = 1;
     if (Math.abs(dx) < 1e-7) {
@@ -136,7 +133,7 @@ function move(p, dx, dz, r) {
   ]) {
     let a = axis === 'x' ? 'z' : 'x';
     p[axis] += delta;
-    for (let o of room.solids) {
+    for (let o of (state === 'training' ? quarters : room).solids) {
       if (o.bottom && p === player && p.crouch) continue;
       if (p[a] <= o[a + '0'] - r || p[a] >= o[a + '1'] + r) continue;
       let l = o[axis + '0'] - r,
@@ -145,6 +142,7 @@ function move(p, dx, dz, r) {
     }
   }
 }
+let state = 'title';
 const nodes = [];
 for (let o of room.solids)
   for (let x of [o.x0 - 0.45, o.x1 + 0.45])
@@ -199,7 +197,7 @@ function route(start, end) {
 }
 // Recorded sounds only. Web Audio just handles playback, attenuation and stereo position.
 const unbase = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)).buffer;
-let audio, master, streamOut, chamber, direct;
+let audio, master, chamber, direct;
 function reflections() {
   // Short early reflections and a diffuse decay, driven only by the recorded voices.
   const impulse = audio.createBuffer(2, Math.ceil(1.84 * audio.sampleRate), audio.sampleRate);
@@ -237,7 +235,7 @@ function audioStart() {
   }
   audio = new AudioContext();
   master = audio.createGain();
-  master.gain.value = 0.83;
+  master.gain.value = volume;
   direct = audio.createDynamicsCompressor();
   direct.threshold.value = -10;
   direct.ratio.value = 5;
@@ -290,65 +288,6 @@ function level(v) {
   v.gain.gain.value = v.volume * k;
   v.pan.pan.value = pan;
 }
-let rec,
-  copyCanvas,
-  copyCtx,
-  videoURL,
-  copyTime = 0;
-function initVideo() {
-  $('#save').hidden = true;
-  if (videoURL) URL.revokeObjectURL(videoURL);
-  if (!$('#capture').checked) return;
-  try {
-    copyCanvas = document.createElement('canvas');
-    copyCanvas.width = copyCanvas.height = 480;
-    copyCtx = copyCanvas.getContext('2d', { alpha: false });
-    let stream = copyCanvas.captureStream(20);
-    streamOut = audio.createMediaStreamDestination();
-    master.connect(streamOut);
-    stream.addTrack(streamOut.stream.getAudioTracks()[0]);
-    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-      ? 'video/webm;codecs=vp8,opus'
-      : 'video/webm';
-    let chunks = [],
-      session = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1250000 });
-    rec = session;
-    session.ondataavailable = (e) => {
-      if (e.data.size) chunks.push(e.data);
-    };
-    session.onstop = () => {
-      for (let t of stream.getTracks()) t.stop();
-      if (chunks.length && (state === 'outro' || state === 'end')) {
-        videoURL = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
-        $('#save').hidden = false;
-      }
-    };
-  } catch (e) {
-    console.warn(e);
-    message('Video copy unavailable on this browser', 5);
-  }
-}
-function syncVideo() {
-  if (!rec) return;
-  if (recording && state === 'play') {
-    if (rec.state === 'inactive') rec.start(1000);
-    else if (rec.state === 'paused') rec.resume();
-  } else if (rec.state === 'recording') rec.pause();
-}
-function endVideo() {
-  if (!rec) return;
-  if (rec.state !== 'inactive') rec.stop();
-  else for (let t of rec.stream.getTracks()) t.stop();
-  master.disconnect(streamOut);
-  rec = null;
-}
-$('#save').onclick = () => {
-  let a = document.createElement('a');
-  a.href = videoURL;
-  a.download = 'Observation.webm';
-  a.click();
-};
-$('#copy').hidden = !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream;
 const player = {},
   mob = {},
   keys = new Set(),
@@ -357,7 +296,6 @@ const player = {},
 let model,
   mixer,
   active,
-  state = 'title',
   recording = false,
   zoomed = false,
   locked = false,
@@ -395,7 +333,8 @@ function reset() {
       v.src.stop(audio.currentTime + 0.82);
     }
   returnFade = 0;
-  $('#keys').hidden = false;
+  smileMesh.morphTargetInfluences[0] = 0;
+  model.visible = true;
   $('#credit').hidden = true;
   Object.assign(player, {
     x: 0,
@@ -462,7 +401,6 @@ function setRec(on) {
   locked = false;
   document.body.classList.toggle('cam', on);
   play('switch', 0.44, false, on ? 1 : 0.76);
-  syncVideo();
 }
 // Sweep from the body's centre to a padded lens position. Clamp again
 // during rotation so a held lean cannot be turned through a thin wall.
@@ -508,11 +446,13 @@ function movePlayer(dt) {
     0.28,
   );
   p.hiding = p.crouch
-    ? room.covers.find((h) => Math.abs(p.x - h.x) < h.w / 2 && Math.abs(p.z - h.z) < h.d / 2 - 0.03)
+    ? (state === 'training' ? quarters : room).covers.find(
+        (h) => Math.abs(p.x - h.x) < h.w / 2 && Math.abs(p.z - h.z) < h.d / 2 - 0.03,
+      )
     : null;
   if (
+    state === 'play' &&
     !p.safe &&
-    !mob.invisible &&
     !mob.breakup &&
     !p.hiding &&
     dist(p, mob) < 0.66 &&
@@ -558,12 +498,15 @@ function movePlayer(dt) {
 }
 function interact() {
   if (atDoor && footage >= GOAL) finish('escaped');
-  else if (atDoor) play('clank', 0.25);
+  else if (atDoor) {
+    play('clank', 0.25);
+    message('The lift is locked. Film the creature for 2 minutes.', 4);
+  }
 }
 function crouch() {
   if (
     player.crouch &&
-    room.covers.some(
+    (state === 'training' ? quarters : room).covers.some(
       (h) => Math.abs(player.x - h.x) < h.w / 2 + 0.285 && Math.abs(player.z - h.z) < h.d / 2 + 0.285,
     )
   )
@@ -606,6 +549,7 @@ function hud(dt) {
 
       room.panel.material.color.setHex(0x9dff83);
       play('score', 0.6);
+      message('Tape full. Return to the lift and press X.', 6);
     } else if (battery < 1e-8) {
       battery = 0;
       finish('empty');
@@ -619,7 +563,7 @@ function hud(dt) {
   $('#battery em').style.width = (100 * battery) / CAPACITY + '%';
   label('#battery span', mmss(Math.ceil(battery)));
   $('#battery').style.color = battery < 30 ? '#ff754d' : '';
-  label('#prompt', ready && atDoor ? '[X]' : '');
+  label('#prompt', atDoor ? (ready ? '[X]  Take the lift' : 'Lift locked   ·   Film 02:00 first') : '');
   label(
     '#controls',
     ready ? direction() + '  ' + Math.round(Math.hypot(player.x, player.z - 13.8)) + ' m' : '',
@@ -656,10 +600,10 @@ function finish(reason) {
   endTime = 0;
   keys.clear();
   setRec(false);
-  endVideo();
   document.body.className = 'game';
   $('#hud').hidden = true;
   if (reason === 'caught') {
+    mob.invisible = false;
     startGrab();
   } else if (reason === 'escaped') startDescent();
   else play('clank', 0.7);
@@ -667,16 +611,15 @@ function finish(reason) {
 }
 function endScreen() {
   state = 'end';
-  $('#keys').hidden = emptyMenu();
-  $('#credit').hidden = !emptyMenu();
+
+  resetPortrait();
   document.body.className = '';
   $('#fade').style.opacity = returnFade ? 1 : 0;
 
   $('#title').innerHTML =
     ending === 'escaped' ? 'Entity<br>Observation' : ending === 'empty' ? 'Battery<br>depleted' : 'Caught';
   $('#objective').textContent = emptyMenu() ? 'Observation complete.' : mmss(footage) + ' / 02:00';
-  $('#play').textContent = 'Play again';
-  $('#copy').hidden = !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream;
+
   for (let v of voices) if (v.id !== 'piano' || !emptyMenu()) v.src.stop();
 }
 function cutscene(dt) {
@@ -689,24 +632,27 @@ function cutscene(dt) {
   $('#fade').style.opacity = clamp((t - 0.72) * 1.55, 0, 1);
   if (t > 1.86) endScreen();
 }
-let pausedFrom,
-  terminal,
-  archiveRead = false;
+let pausedFrom, quarters, lesson, terminal;
 function pause() {
-  if (!['play', 'arrival', 'terminal'].includes(state)) return;
-  $('#fade').style.opacity = 0;
+  if (!['play', 'arrival', 'terminal', 'training'].includes(state)) return;
   pausedFrom = state;
   state = 'pause';
   keys.clear();
   zoomed = false;
-  syncVideo();
   audio.suspend();
   if (document.pointerLockElement) document.exitPointerLock();
   document.body.className = '';
-  $('#copy').hidden = true;
-  $('#title').textContent = 'Paused';
 
-  $('#objective').textContent = mmss(footage) + ' / 02:00   •   ' + mmss(Math.ceil(battery)) + ' battery';
+  $('#title').textContent = 'Paused';
+  $('#fade').style.opacity = 0;
+
+  $('#objective').textContent =
+    pausedFrom === 'training'
+      ? 'Isolation room'
+      : pausedFrom === 'terminal'
+        ? 'Personnel archive'
+        : mmss(footage) + ' / 02:00   •   ' + mmss(Math.ceil(battery)) + ' battery';
+  showPanel('choices');
   $('#play').textContent = 'Resume';
 }
 const view = $('#view');
@@ -725,24 +671,22 @@ function requestLock() {
 }
 $('#play').onclick = () => {
   if (!model || !['title', 'end', 'pause'].includes(state)) return;
-  const resume = state === 'pause';
-  if (!resume) reset();
+  if (state === 'end' && !emptyMenu()) {
+    reset(); state='arrival';arrivalTime=0;
+    audioStart();requestLock();document.body.className='game';
+    $('#fade').style.opacity=1;return;
+  }
+  if (state !== 'pause') return showPanel('identity');
   $('#play').blur();
-  state = resume ? pausedFrom : archiveRead ? 'arrival' : 'terminal';
-  if (state === 'terminal') terminal ??= makeTerminal(T);
-  if (!resume) arrivalTime = 0;
+  state = pausedFrom;
   $('#hud').hidden = state !== 'play';
   audioStart();
   if (state !== 'terminal' || terminal.finished()) requestLock();
-  if (!resume) {
-    initVideo();
-  }
-  document.body.className = 'game' + (recording ? ' cam' : '');
-  syncVideo();
+  document.body.className = 'game' + (recording ? ' cam' : '') + (state === 'terminal' ? ' reading' : '');
 };
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === view) fallback = false;
-  else if (state === 'play' || state === 'arrival') pause();
+  else if (['play', 'training', 'arrival'].includes(state)) pause();
 });
 document.addEventListener('pointerlockerror', () => {
   fallback = true;
@@ -756,20 +700,23 @@ document.addEventListener('visibilitychange', () => {
   } else if (document.hidden) pause();
 });
 addEventListener('keydown', (e) => {
-  if (
-    e.code === 'Enter' &&
-    ['title', 'end', 'pause'].includes(state) &&
-    !e.repeat &&
-    e.target !== $('#play')
-  ) {
-    $('#play').click();
+  if (['title', 'end', 'pause'].includes(state)) {
+    if (e.code === 'Escape' && activePanel !== 'choices') showPanel('choices');
+    else if (e.code === 'Enter' && !e.repeat && activePanel === 'choices' && e.target.tagName !== 'BUTTON')
+      $('#play').click();
     return;
   }
   if (['arrival', 'terminal'].includes(state) && !e.repeat && (e.code === 'Escape' || e.code === 'KeyP'))
     pause();
-  if (state !== 'play' || e.repeat) return;
+  if (!['play', 'training'].includes(state) || e.repeat) return;
+  if (state === 'training' && (!lesson.ready || lesson.leaving)) {
+    if (e.code === 'Escape' || e.code === 'KeyP') pause();
+    return;
+  }
+  if (e.code === 'Escape' || e.code === 'KeyP') return pause();
+  if (state === 'training' && !lesson.allows(e.code)) return;
   keys.add(e.code);
-  if (e.code === 'Escape' || e.code === 'KeyP') pause();
+  if (state === 'training' && e.code !== 'KeyC') return lesson.action(e.code);
   if (e.code === 'KeyR') setRec(!recording);
   if (e.code === 'KeyC') crouch();
   if (e.code === 'KeyF') flashEntity();
@@ -779,12 +726,14 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('contextmenu', (e) => e.preventDefault());
 view.addEventListener('mousedown', (e) => {
   if (state === 'terminal' && e.button === 0) return terminal.click(e);
-  if (state !== 'play') return;
+  if (!['play', 'training'].includes(state) || (state === 'training' && (!lesson.ready || lesson.leaving)))
+    return;
   if (e.button === 0) {
     if (fallback) drag = true;
+    else if (state === 'training') lesson.action('KeyR');
     else setRec(!recording);
   }
-  if (e.button === 2 && recording) zoomed = true;
+  if (e.button === 2 && recording && (state === 'play' || lesson.allows('zoom'))) zoomed = true;
 });
 addEventListener('mouseup', (e) => {
   if (e.button === 2) zoomed = false;
@@ -792,7 +741,12 @@ addEventListener('mouseup', (e) => {
 });
 addEventListener('mousemove', (e) => {
   if (state === 'terminal') return terminal.aim(e);
-  if (state !== 'play' || (!document.pointerLockElement && !drag)) return;
+  if (
+    !['play', 'training'].includes(state) ||
+    (state === 'training' && (!lesson.ready || lesson.leaving)) ||
+    (!document.pointerLockElement && !drag)
+  )
+    return;
   let p = player,
     k = zoomed ? 0.00093 : recording ? 0.00154 : 0.00225;
   p.yaw -= e.movementX * k;
@@ -809,22 +763,26 @@ function loop(now) {
   old = now;
   if (state === 'pause' || (state === 'outro' && ending === 'escaped' && document.hidden)) return;
   clock += dt;
+  if (state === 'intro') {
+    openingCard(dt);
+    return;
+  }
   if (state === 'terminal') {
     if (terminal.draw(dt)) {
-      terminal.dispose();
-      terminal = null;
-      archiveRead = true;
-      state = 'arrival';
-      arrivalTime = 0;
+      state = 'training';
+      lesson = startLesson();
+      if (!document.pointerLockElement) fallback = true;
     }
     return;
   }
   if (state === 'title' || state === 'end') {
-    menuShot(dt);
+    portrait(dt);
     if (returnFade > 0) {
       returnFade = Math.max(0, returnFade - dt);
       $('#fade').style.opacity = ease(returnFade, 0, emptyMenu() ? 1.72 : 0.88);
     }
+  } else if (state === 'training') {
+    lesson.tick(dt);
   } else if (state === 'arrival') {
     enterWard(dt);
   } else if (state === 'outro') {
@@ -865,36 +823,41 @@ function loop(now) {
     for (let v of voices) if (v.spatial) level(v);
   }
   uniforms.clock.value = clock;
-  uniforms.raised.value = state === 'play' ? rig.raise : 0;
-  uniforms.flash.value = state === 'play' ? rig.burst : 0;
+  uniforms.raised.value = ['play', 'training'].includes(state) ? rig.raise : 0;
+  uniforms.flash.value = ['play', 'training'].includes(state) ? rig.burst : 0;
   uniforms.danger.value =
     state === 'outro' && ending === 'caught' ? 1 : state === 'play' ? tension * 0.33 : 0;
-  model.visible = !emptyMenu() && (!mob.invisible || state === 'title' || state === 'end');
-  lights.update(
-    cam,
-    model,
-    clock,
-    uniforms.flash.value,
-    state === 'title' || state === 'end',
-    state === 'outro' && ending === 'escaped' ? ease(endTime, 2.97, 3.84) : null,
-  );
-  // A little visible spill from the camcorder at very close range.
-  // Reuse its existing cone and leave the facility's exposure meter alone.
-  if (state === 'play' && mob.huddle && !rig.burst && dist(player, mob) < 2.4) {
-    bones.Head.getWorldPosition(headPoint);
-    const near = 1 - ease(cam.position.distanceTo(headPoint), 0.87, 1.42);
-    if (near > 0 && clear(cam.position, headPoint, 0, cam.position.y, headPoint.y))
-      lights.illuminate(cam, 0.245 * near * mob.huddle, 1.5);
+  const inRoom = state === 'training';
+  if (inRoom) {
+    quarters.update(dt);
+  } else {
+    if (state !== 'title' && state !== 'end') model.visible = !mob.invisible;
+    lights.update(
+      cam,
+      model,
+      clock,
+      uniforms.flash.value,
+      state === 'title' || state === 'end',
+      state === 'outro' && ending === 'escaped' ? ease(endTime, 2.97, 3.84) : null,
+    );
+    // A little visible spill from the camcorder at very close range.
+    // Reuse its existing cone and leave the facility's exposure meter alone.
+    if (state === 'play' && mob.huddle && !rig.burst && dist(player, mob) < 2.4) {
+      bones.Head.getWorldPosition(headPoint);
+      const near = 1 - ease(cam.position.distanceTo(headPoint), 0.87, 1.42);
+      if (near > 0 && clear(cam.position, headPoint, 0, cam.position.y, headPoint.y))
+        lights.illuminate(cam, 0.245 * near * mob.huddle, 1.5);
+    }
+    // Keep the face readable against unlit walls with the camcorder lamp.
+    if (state === 'outro' && ending === 'caught') lights.illuminate(cam, grabLight(endTime), 1.95);
   }
-  // Keep the face readable against unlit walls with the camcorder lamp.
-  if (state === 'outro' && ending === 'caught') lights.illuminate(cam, grabLight(endTime), 1.95);
-  rig.save(now);
   render.setRenderTarget(target);
-  render.render(scene, cam);
+  render.render(inRoom ? quarters.scene : scene, cam);
   render.setRenderTarget(null);
   render.render(post, ortho);
   rig.draw(now);
 }
+setupInterface();
 new T.GLTFLoader().parse(
   unbase(MEDIA.rig),
   '',
@@ -914,6 +877,7 @@ new T.GLTFLoader().parse(
           specular: 0x211b13,
           shininess: 19,
         });
+        buildGrin(b);
         skinGuard.attach(b);
       }
       if (/^(Thigh|Shin|Foot)[LR]$/.test(b.name)) legs[b.name] = b;
@@ -928,12 +892,13 @@ new T.GLTFLoader().parse(
     // Otherwise a first glimpse of the lift can stall the frame during a chase.
     render.compile(scene, cam);
     rig.prepare();
+    quarters = makeQuarters();
     $('#play').disabled = false;
-    $('#play').textContent = 'Start';
+    resetPortrait();
     requestAnimationFrame(loop);
   },
   (e) => {
-    $('#objective').textContent = 'Unable to load the character. Keep the assets folder next to Play.html.';
+    $('#objective').textContent = 'Unable to load the character. Keep the assets folder next to index.html.';
     console.error(e);
   },
 );
